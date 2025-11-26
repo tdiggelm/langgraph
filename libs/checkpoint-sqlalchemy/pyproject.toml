@@ -1,0 +1,96 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "langgraph-checkpoint-sqlalchemy"
+version = "0.1.0"
+description = "Library with a SQLAlchemy implementation of LangGraph checkpoint saver supporting PostgreSQL, SQLite, and MySQL."
+authors = []
+requires-python = ">=3.10"
+readme = "README.md"
+license = "MIT"
+license-files = ['LICENSE']
+dependencies = [
+  "langgraph-checkpoint>=2.1.2,<4.0.0",
+  "sqlalchemy>=2.0.0",
+]
+
+[project.optional-dependencies]
+postgres = [
+  "asyncpg>=0.29.0",
+  "psycopg2-binary>=2.9.0",
+]
+mysql = [
+  "aiomysql>=0.2.0",
+  "pymysql>=1.1.0",
+]
+sqlite = [
+  "aiosqlite>=0.20.0",
+]
+all = [
+  "langgraph-checkpoint-sqlalchemy[postgres,mysql,sqlite]",
+]
+
+[project.urls]
+Source = "https://github.com/langchain-ai/langgraph/tree/main/libs/checkpoint-sqlalchemy"
+
+[dependency-groups]
+test = [
+  "pytest",
+  "anyio",
+  "pytest-asyncio",
+  "pytest-mock",
+  "langgraph-checkpoint",
+  "pytest-watcher",
+  "aiosqlite>=0.20.0",
+]
+lint = [
+  "ruff",
+  "codespell",
+  "mypy",
+]
+dev = [
+  {include-group = "test"},
+  {include-group = "lint"},
+]
+
+[tool.uv]
+default-groups = ['dev']
+
+[tool.uv.sources]
+langgraph-checkpoint = { path = "../checkpoint", editable = true }
+
+[tool.hatch.build.targets.wheel]
+include = ["langgraph"]
+
+[tool.pytest.ini_options]
+addopts = "--strict-markers --strict-config --durations=5 -vv"
+asyncio_mode = "auto"
+
+[tool.ruff]
+lint.select = [
+  "E",  # pycodestyle
+  "F",  # Pyflakes
+  "UP", # pyupgrade
+  "B",  # flake8-bugbear
+  "I",  # isort
+  "UP", # pyupgrade
+]
+lint.ignore = ["E501", "B008"]
+target-version = "py310"
+
+[tool.mypy]
+disallow_untyped_defs = "True"
+explicit_package_bases = "True"
+warn_no_return = "False"
+warn_unused_ignores = "True"
+warn_redundant_casts = "True"
+allow_redefinition = "True"
+disable_error_code = "typeddict-item, return-value"
+
+[tool.pytest-watcher]
+now = true
+delay = 0.1
+runner_args = ["--ff", "-x", "-v", "--tb", "short"]
+patterns = ["*.py"]
