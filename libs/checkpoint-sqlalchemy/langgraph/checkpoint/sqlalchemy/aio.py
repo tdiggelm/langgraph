@@ -7,6 +7,7 @@ PostgreSQL, SQLite, and MySQL databases through native async drivers.
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from typing import Any
@@ -27,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engin
 from sqlalchemy.orm import sessionmaker
 
 from langgraph.checkpoint.sqlalchemy.base import (
+    SQLALCHEMY_URL_ENV_VAR,
     BaseSQLAlchemySaver,
     checkpoint_blobs,
     checkpoint_writes,
@@ -122,6 +124,55 @@ class AsyncSQLAlchemySaver(BaseSQLAlchemySaver):
         """
         engine = create_async_engine(conn_string)
         return cls(engine, serde=serde)
+
+    @classmethod
+    def from_env(
+        cls,
+        *,
+        env_var: str = SQLALCHEMY_URL_ENV_VAR,
+        serde: SerializerProtocol | None = None,
+    ) -> AsyncSQLAlchemySaver:
+        """Create a new AsyncSQLAlchemySaver from an environment variable.
+
+        This factory method reads the database connection string from an
+        environment variable, making it easy to configure the checkpointer
+        in production environments without hardcoding credentials.
+
+        Note: The connection string must use an async driver (e.g.,
+        postgresql+asyncpg://, sqlite+aiosqlite://, mysql+aiomysql://).
+
+        Args:
+            env_var: Name of the environment variable containing the connection
+                string. Defaults to LANGGRAPH_CHECKPOINT_URL.
+            serde: Optional serializer.
+
+        Returns:
+            A new AsyncSQLAlchemySaver instance.
+
+        Raises:
+            ValueError: If the environment variable is not set.
+
+        Examples:
+            Using the default environment variable:
+
+                >>> import os
+                >>> os.environ["LANGGRAPH_CHECKPOINT_URL"] = "postgresql+asyncpg://user:pass@localhost/db"
+                >>> saver = AsyncSQLAlchemySaver.from_env()
+                >>> await saver.setup()
+
+            Using a custom environment variable:
+
+                >>> os.environ["MY_DB_URL"] = "sqlite+aiosqlite:///checkpoints.db"
+                >>> saver = AsyncSQLAlchemySaver.from_env(env_var="MY_DB_URL")
+                >>> await saver.setup()
+        """
+        conn_string = os.environ.get(env_var)
+        if not conn_string:
+            raise ValueError(
+                f"Environment variable '{env_var}' is not set. "
+                f"Please set it to a valid SQLAlchemy async connection string."
+            )
+        return cls.from_conn_string(conn_string, serde=serde)
 
     async def setup(self) -> None:
         """Set up the checkpoint database asynchronously.

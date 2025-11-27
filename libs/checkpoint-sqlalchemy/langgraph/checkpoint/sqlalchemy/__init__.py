@@ -7,6 +7,7 @@ PostgreSQL, SQLite, and MySQL databases through a unified interface.
 from __future__ import annotations
 
 import json
+import os
 import threading
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
@@ -36,6 +37,7 @@ from sqlalchemy.dialects import mysql, postgresql, sqlite
 from sqlalchemy.orm import Session, sessionmaker
 
 from langgraph.checkpoint.sqlalchemy.base import (
+    SQLALCHEMY_URL_ENV_VAR,
     BaseSQLAlchemySaver,
     checkpoint_blobs,
     checkpoint_migrations,
@@ -104,7 +106,7 @@ class SQLAlchemySaver(BaseSQLAlchemySaver):
         super().__init__(serde=serde)
         self.engine = engine
         self.is_setup = False
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         self._Session = sessionmaker(bind=engine)
 
     @classmethod
@@ -139,6 +141,52 @@ class SQLAlchemySaver(BaseSQLAlchemySaver):
         """
         engine = create_engine(conn_string)
         return cls(engine, serde=serde)
+
+    @classmethod
+    def from_env(
+        cls,
+        *,
+        env_var: str = SQLALCHEMY_URL_ENV_VAR,
+        serde: SerializerProtocol | None = None,
+    ) -> SQLAlchemySaver:
+        """Create a new SQLAlchemySaver from an environment variable.
+
+        This factory method reads the database connection string from an
+        environment variable, making it easy to configure the checkpointer
+        in production environments without hardcoding credentials.
+
+        Args:
+            env_var: Name of the environment variable containing the connection
+                string. Defaults to LANGGRAPH_CHECKPOINT_URL.
+            serde: Optional serializer.
+
+        Returns:
+            A new SQLAlchemySaver instance.
+
+        Raises:
+            ValueError: If the environment variable is not set.
+
+        Examples:
+            Using the default environment variable:
+
+                >>> import os
+                >>> os.environ["LANGGRAPH_CHECKPOINT_URL"] = "postgresql://user:pass@localhost/db"
+                >>> saver = SQLAlchemySaver.from_env()
+                >>> saver.setup()
+
+            Using a custom environment variable:
+
+                >>> os.environ["MY_DB_URL"] = "sqlite:///checkpoints.db"
+                >>> saver = SQLAlchemySaver.from_env(env_var="MY_DB_URL")
+                >>> saver.setup()
+        """
+        conn_string = os.environ.get(env_var)
+        if not conn_string:
+            raise ValueError(
+                f"Environment variable '{env_var}' is not set. "
+                f"Please set it to a valid SQLAlchemy connection string."
+            )
+        return cls.from_conn_string(conn_string, serde=serde)
 
     def setup(self) -> None:
         """Set up the checkpoint database.

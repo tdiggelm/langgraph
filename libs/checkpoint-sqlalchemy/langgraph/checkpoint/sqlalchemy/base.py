@@ -8,6 +8,10 @@ from collections.abc import Sequence
 from typing import Any, cast
 
 from langchain_core.runnables import RunnableConfig
+
+# Default environment variable name for the database connection string
+SQLALCHEMY_URL_ENV_VAR = "LANGGRAPH_CHECKPOINT_URL"
+
 from langgraph.checkpoint.base import (
     WRITES_IDX_MAP,
     BaseCheckpointSaver,
